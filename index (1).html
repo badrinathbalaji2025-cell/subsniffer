@@ -1,0 +1,214 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>SubSniffer – find forgotten subscriptions</title>
+<script src="https://cdn.tailwindcss.com/3.4.17"></script>
+<style type="text/tailwindcss">
+@layer components{
+.card{@apply bg-white dark:bg-stone-900 border border-stone-200 dark:border-stone-800 rounded-xl p-4 mb-4}
+.btn{@apply rounded-lg px-3.5 py-2 text-sm font-semibold cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed}
+.btn-p{@apply bg-teal-700 text-white dark:bg-teal-400 dark:text-teal-950}
+.btn-g{@apply border border-stone-300 dark:border-stone-700 text-stone-900 dark:text-stone-100}
+.lnk{@apply text-teal-700 dark:text-teal-400 underline cursor-pointer text-sm}
+.mut{@apply text-stone-500 dark:text-stone-400}
+th,td{@apply text-left px-2.5 py-2 border-b border-stone-200 dark:border-stone-800 whitespace-nowrap}
+th{@apply text-xs font-semibold text-stone-500 dark:text-stone-400}
+}
+</style>
+</head>
+<body class="bg-stone-100 dark:bg-stone-950 text-stone-900 dark:text-stone-100 font-sans leading-relaxed">
+<div id="root"></div>
+<script crossorigin src="https://cdnjs.cloudflare.com/ajax/libs/react/18.3.1/umd/react.production.min.js"></script>
+<script crossorigin src="https://cdnjs.cloudflare.com/ajax/libs/react-dom/18.3.1/umd/react-dom.production.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/babel-standalone/7.24.7/babel.min.js"></script>
+<script type="text/babel">
+const {useState}=React;
+const CUR={"£":{c:3.5,f:250,g:250,p:800},"$":{c:4.5,f:300,g:400,p:900},"€":{c:3.8,f:280,g:300,p:850},"AED":{c:18,f:1100,g:1200,p:3300}};
+const CATS={Software:"#14b8a6",Entertainment:"#8b5cf6",Fitness:"#f59e0b",Other:"#94a3b8"};
+const LINKS=[[/NETFLIX/,"https://www.netflix.com/cancelplan"],[/SPOTIFY/,"https://www.spotify.com/account/subscription/"],[/PURE GYM/,"https://www.puregym.com/members/"],[/ADOBE/,"https://account.adobe.com/plans"],[/APPLE/,"https://support.apple.com/en-gb/118428"],[/NAMECHEAP/,"https://ap.www.namecheap.com/domains/list/"]];
+const GMAIL="https://mail.google.com/mail/u/0/#search/subscription+OR+renewal+OR+%22free+trial%22+OR+%22recurring+payment%22";
+const ESS=/INSURANCE|RENT|MORTGAGE|ELECTRIC|ENERGY|WATER|GAS|BROADBAND|COUNCIL|INTERNET|MOBILE|PHONE|PENSION|LOAN/;
+const TAIL={Fitness:"I’m guessing the gym sees you less than your landlord does.",Software:"A tool you opened twice and called ‘an investment’.",Entertainment:"Premium vibes, mostly background noise.",Other:"That’s not a subscription, that’s a lifestyle."};
+const FREQ=[["Weekly",5,9,52/12],["Monthly",26,35,1],["Quarterly",80,100,1/3],["Yearly",350,380,1/12]];
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const cat=n=>/ADOBE|NAMECHEAP|APPLE|ICLOUD|DROPBOX|GITHUB|MICROSOFT|GOOGLE|ZOOM|NOTION/.test(n)?"Software":/NETFLIX|SPOTIFY|DISNEY|HULU|YOUTUBE|HBO|PRIME|AUDIBLE/.test(n)?"Entertainment":/GYM|FIT|YOGA/.test(n)?"Fitness":"Other";
+const med=a=>{const s=[...a].sort((x,y)=>x-y),h=s.length>>1;return s.length%2?s[h]:(s[h-1]+s[h])/2};
+const fd=d=>d.toLocaleDateString("en-US",{month:"short",day:"numeric",timeZone:"UTC"});
+const ymd=d=>d.toISOString().slice(0,10).replace(/-/g,"");
+const nm=x=>esc(x.name.toLowerCase().replace(/\b\w/g,c=>c.toUpperCase()));
+const mkMoney=cur=>n=>cur+(cur==="AED"?" ":"")+n.toLocaleString("en-US",{minimumFractionDigits:2,maximumFractionDigits:2});
+
+function sample(){
+  const L=["date,description,amount"],add=(d,t,a)=>L.push(`${d},"${t}",-${a.toFixed(2)}`);
+  ["2026-06","2026-07","2026-08","2026-09","2026-10","2026-11"].forEach((x,i)=>{
+    add(x+"-03","NETFLIX.COM 8812"+i,i<5?15.49:17.99);add(x+"-05","SPOTIFY P"+(2000+i*7),11.99);
+    add(x+"-01","PURE GYM MEMBERSHIP",39.99);add(x+"-12","APPLE.COM/BILL iCloud",2.99);
+    add(x+"-18","ADOBE *CREATIVE CLOUD "+i,54.99);add(x+"-"+String(8+i*3).padStart(2,"0"),"TESCO GROCERIES #"+(300+i),20+i*13.7);
+    add(x+"-"+(14+i),"UBER TRIP",8+i*3.1);});
+  add("2026-02-20","NAMECHEAP DOMAIN RENEWAL",14.98);add("2025-02-21","NAMECHEAP DOMAIN RENEWAL",13.98);
+  add("2026-10-22","STARBUCKS #4411",6.4);add("2026-11-09","AMAZON MKTPLACE",31.2);
+  return L.join("\n");
+}
+function parseLine(l){const r=[];let c="",q=false;for(const ch of l){if(ch=='"')q=!q;else if(ch==","&&!q){r.push(c);c=""}else c+=ch}r.push(c);return r.map(s=>s.trim())}
+function norm(s){return s.toUpperCase().replace(/[^A-Z ]+/g," ").replace(/\b(POS|PURCHASE|PAYMENT|CARD|DEBIT|WWW|COM|BILL|P)\b/g," ").split(/\s+/).filter(Boolean).slice(0,2).join(" ")}
+function analyze(txt){
+  let rows=txt.split(/\r?\n/).filter(l=>l.trim()).map(parseLine),ix=[0,1,2];
+  if(rows.length&&/[a-z]/i.test(rows[0].join(""))&&isNaN(new Date(rows[0][0]))){
+    const h=rows.shift(),f=re=>h.findIndex(x=>re.test(x));
+    const d=f(/date/i),n=f(/desc|name|merchant|detail|payee|reference/i),a=f(/amount|value|debit|money out/i);
+    ix=[d<0?0:d,n<0?1:n,a<0?2:a];}
+  const tx=rows.map(r=>({d:new Date(r[ix[0]]),a:parseFloat((r[ix[2]]||"").replace(/[^0-9.\-]/g,"")),t:r[ix[1]]||""})).filter(x=>!isNaN(x.d)&&!isNaN(x.a));
+  const neg=tx.some(x=>x.a<0),g={};
+  tx.forEach(x=>{if(neg?x.a>=0:x.a<=0)return;const k=norm(x.t);if(k)(g[k]=g[k]||[]).push({d:x.d,a:Math.abs(x.a)})});
+  const out=[];
+  for(const k in g){
+    const t=g[k].sort((x,y)=>x.d-y.d);if(t.length<2)continue;
+    const gaps=t.slice(1).map((x,i)=>(x.d-t[i].d)/864e5),mg=Math.round(med(gaps));
+    const f=FREQ.find(f=>mg>=f[1]&&mg<=f[2]);if(!f)continue;
+    const ma=med(t.map(x=>x.a));if(t.filter(x=>Math.abs(x.a-ma)/ma>.3).length>1)continue;
+    const last=t[t.length-1],prev=t[t.length-2],per=12*f[3];
+    let nx=new Date(+last.d+mg*864e5),i=0;while(nx<Date.now()&&i++<400)nx=new Date(+nx+mg*864e5);
+    out.push({name:k,cat:cat(k),freq:f[0],amt:last.a,yr:last.a*per,n:t.length,next:nx,hike:last.a>prev.a*1.02?{from:prev.a,yr:(last.a-prev.a)*per}:null});
+  }
+  return out.sort((a,b)=>b.yr-a.yr);
+}
+function equiv(v,cur){const e=CUR[cur];
+  if(v>=e.p)return "a brand-new smartphone";
+  if(v>=e.f){const n=Math.floor(v/e.f);return n+" round-trip flight"+(n>1?"s":"")}
+  if(v>=e.g/2){const m=Math.floor(v/e.g);return (m>=1?m+(m>1?" months":" month"):"half a month")+" of groceries"}
+  return Math.round(v/e.c)+" coffees"}
+function advice(L,mode,cur,$){
+  const R=mode==="roast",tot=L.reduce((s,x)=>s+x.yr,0),top=L[0],pct=Math.round(top.yr/tot*100);
+  const hk=L.filter(x=>x.hike).sort((a,b)=>b.hike.yr-a.hike.yr),hy=hk.reduce((s,x)=>s+x.hike.yr,0);
+  const cand=L.filter(x=>!ESS.test(x.name)).slice(0,2),sv=cand.reduce((s,x)=>s+x.yr,0),ent=L.filter(x=>x.cat==="Entertainment").length;
+  const o=[];
+  o.push(R?`🧾 ${L.length} subscriptions, <b>${$(tot)}</b> a year. You’re basically running a tiny, very ungrateful company.`:`🧾 You’re paying for <b>${L.length} subscriptions</b> totalling <b>${$(tot)}/year</b> (${$(tot/12)} a month). Let’s see where that money can work harder for you.`);
+  o.push(R?`🎯 ${nm(top)} alone eats <b>${pct}%</b> of your subs budget (<b>${$(top.yr)}/yr</b>). ${TAIL[top.cat]}`:`🎯 <b>Biggest drain:</b> ${nm(top)} costs <b>${$(top.yr)}/year</b>, which is <b>${pct}%</b> of your entire subscription bill. Did you get that much value from it this year?`);
+  if(hk.length){const more=hk.length>1?` (plus ${hk.length-1} more)`:"";
+    o.push(R?`📈 ${nm(hk[0])} raised its price${more} and you just… paid it. That’s <b>${$(hy)}/yr</b> of pure loyalty tax. Bold.`:`📈 <b>Price hike alert:</b> ${nm(hk[0])} went from ${$(hk[0].hike.from)} to ${$(hk[0].amt)}${more}, costing you an extra <b>${$(hy)}/year</b>. Check for a cheaper plan or a loyalty discount.`)}
+  else o.push(R?`✅ No sneaky price hikes. Either these companies fear you or you haven’t noticed yet. Let’s go with fear.`:`✅ <b>Good news:</b> none of your subscriptions snuck in a price hike recently.`);
+  if(cand.length){const n=cand.map(nm).join(" and ");
+    o.push(R?`⚡ Cut ${n}, pocket <b>${$(sv)}/yr</b>. That’s <b>${equiv(sv,cur)}</b>. Somehow, your life will go on.`:`⚡ <b>Quick win:</b> cancel ${n} and keep <b>${$(sv)}/year</b>, about <b>${equiv(sv,cur)}</b>. Start with whichever you used least; you can always resubscribe.`)}
+  else o.push(R?`⚡ Everything here looks like an essential bill. Annoyingly responsible of you.`:`⚡ Everything here looks like an essential bill, so there’s no easy cut. Nice work.`);
+  if(R){const gy=L.find(x=>x.cat==="Fitness"),sw=L.find(x=>x.cat==="Software"&&x!==top);
+    if(gy)o.push(`🏋️ ${nm(gy)} at ${$(gy.yr)}/yr: the most expensive way to feel guilty every time you walk past it.`);
+    if(ent>=2)o.push(`📺 ${ent} entertainment subscriptions at once? That’s not streaming, that’s running a cable company with one customer.`);
+    if(sw)o.push(`💻 ${nm(sw)}: a free trial that grew up and started charging rent.`)}
+  else if(ent>=2)o.push(`📺 <b>Tip:</b> you have ${ent} entertainment subscriptions. Try rotating one at a time; most people only watch one or two a month.`);
+  return o}
+const plain=h=>{const d=document.createElement("div");d.innerHTML=h;return d.textContent};
+function downloadICS(x,$){
+  const r=new Date(+x.next-3*864e5),r2=new Date(+r+864e5);
+  const t=["BEGIN:VCALENDAR","VERSION:2.0","PRODID:-//SubSniffer//EN","BEGIN:VEVENT","UID:"+x.name.replace(/ /g,"")+ymd(r)+"@subsniffer",
+    "DTSTAMP:"+new Date().toISOString().replace(/[-:]|\.\d+/g,""),"DTSTART;VALUE=DATE:"+ymd(r),"DTEND;VALUE=DATE:"+ymd(r2),
+    "SUMMARY:"+x.name+" renews in 3 days ("+$(x.amt)+")","END:VEVENT","END:VCALENDAR"].join("\r\n");
+  const a=document.createElement("a");a.href=URL.createObjectURL(new Blob([t],{type:"text/calendar"}));
+  a.download=x.name.replace(/ /g,"-").toLowerCase()+"-reminder.ics";a.click()}
+function makeCard(cut,n,cof,$){
+  return new Promise(res=>{
+    const c=document.createElement("canvas");c.width=1080;c.height=1350;const x=c.getContext("2d"),F="system-ui,-apple-system,Segoe UI,sans-serif";
+    const g=x.createLinearGradient(0,0,1080,1350);g.addColorStop(0,"#0b1f1d");g.addColorStop(1,"#111110");x.fillStyle=g;x.fillRect(0,0,1080,1350);
+    x.textAlign="center";x.fillStyle="#9ca3af";x.font="500 54px "+F;x.fillText("I just cut",540,430);
+    let sz=170;const t=$(cut);x.font=`800 ${sz}px ${F}`;while(x.measureText(t).width>940)x.font=`800 ${sz-=6}px ${F}`;
+    x.fillStyle="#2dd4bf";x.fillText(t,540,640);
+    x.fillStyle="#efeee9";x.font="600 56px "+F;x.fillText("a year in subscriptions",540,740);
+    x.fillStyle="#9ca3af";x.font="500 40px "+F;x.fillText(`${n} cancelled • ≈ ${cof} coffees ☕`,540,830);
+    x.fillStyle="#2dd4bf";x.font="700 48px "+F;x.fillText("🔎 SubSniffer",540,1180);
+    x.fillStyle="#6b7280";x.font="400 30px "+F;x.fillText("Find the subscriptions you forgot",540,1230);
+    c.toBlob(b=>res(URL.createObjectURL(b)),"image/png")})}
+
+function Modal({onClose,children}){return(
+  <div className="fixed inset-0 z-50 bg-black/55 flex items-center justify-center p-4" onClick={onClose}>
+    <div className="card !mb-0 max-w-md w-full max-h-[90vh] overflow-auto" onClick={e=>e.stopPropagation()}>{children}</div></div>)}
+
+function App(){
+  const [txt,setTxt]=useState(""),[list,setList]=useState([]),[ran,setRan]=useState(false),[keep,setKeep]=useState([]);
+  const [cur,setCur]=useState("£"),[mode,setMode]=useState("coach"),[modal,setModal]=useState(null),[img,setImg]=useState("");
+  const [copied,setCopied]=useState(false),[drag,setDrag]=useState(false);
+  const $=mkMoney(cur);
+  const run=t=>{setKeep([]);if(!t.trim()){setList([]);setRan(false);return}setList(analyze(t));setRan(true)};
+  const readFile=f=>{if(!f)return;const r=new FileReader();r.onload=()=>{setTxt(r.result);run(r.result)};r.readAsText(f)};
+  const toggle=n=>setKeep(k=>k.includes(n)?k.filter(x=>x!==n):[...k,n]);
+  const tot=list.reduce((s,x)=>s+x.yr,0),sel=list.filter(x=>keep.includes(x.name)),cut=sel.reduce((s,x)=>s+x.yr,0);
+  const hikes=list.reduce((s,x)=>s+(x.hike?x.hike.yr:0),0),E=CUR[cur],cof=Math.round(cut/E.c),fl=Math.floor(cut/E.f);
+  const cs={};list.forEach(x=>cs[x.cat]=(cs[x.cat]||0)+x.yr);const ck=Object.keys(cs).sort((a,b)=>cs[b]-cs[a]);
+  const lines=list.length?advice(list,mode,cur,$):[];
+  const copy=async()=>{const t="SubSniffer AI Advisor ("+(mode==="roast"?"Roast":"Coach")+" mode)\n\n"+lines.map(plain).join("\n\n");
+    try{await navigator.clipboard.writeText(t)}catch(e){const a=document.createElement("textarea");a.value=t;document.body.appendChild(a);a.select();document.execCommand("copy");a.remove()}
+    setCopied(true);setTimeout(()=>setCopied(false),1600)};
+  return(
+  <main className="max-w-4xl mx-auto px-4 pt-5 pb-10">
+    <div className="flex items-center justify-between gap-3 flex-wrap"><h1 className="text-3xl font-bold">🔎 SubSniffer</h1><a className="lnk font-semibold" href="about.html">👤 About the author</a></div>
+    <p className="mut mt-1 mb-4">Paste a bank statement CSV, or drop a file onto the box.
+      <span className="ml-2 inline-block text-xs font-semibold px-2.5 py-0.5 rounded-full bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 border border-emerald-500/50">🔒 100% offline · 0 KB sent to server</span></p>
+    <div className="card">
+      <textarea value={txt} onChange={e=>setTxt(e.target.value)} spellCheck="false"
+        onDragOver={e=>{e.preventDefault();setDrag(true)}} onDragLeave={()=>setDrag(false)} onDrop={e=>{e.preventDefault();setDrag(false);readFile(e.dataTransfer.files[0])}}
+        placeholder="Paste your bank statement CSV here (date,description,amount) or drop a .csv file..."
+        className={"w-full h-36 font-mono text-xs p-2.5 rounded-lg bg-stone-50 dark:bg-stone-950 border-2 border-dashed "+(drag?"border-teal-500":"border-stone-300 dark:border-stone-700")}/>
+      <div className="flex flex-wrap gap-2 mt-2.5 items-center">
+        <button className="btn btn-p" onClick={()=>run(txt)}>Find subscriptions</button>
+        <button className="btn btn-g" onClick={()=>{const s=sample();setTxt(s);run(s)}}>Load sample data</button>
+        <label className="btn btn-g">Upload CSV<input type="file" accept=".csv,.txt" hidden onChange={e=>{readFile(e.target.files[0]);e.target.value=""}}/></label>
+        <button className="btn btn-g" onClick={()=>{setTxt("");run("")}}>Clear</button>
+        <select value={cur} onChange={e=>setCur(e.target.value)} aria-label="Currency" className="btn btn-g bg-transparent">
+          {Object.keys(CUR).map(c=><option key={c} className="text-black">{c}</option>)}</select>
+      </div>
+      <div className="flex flex-wrap gap-x-4 gap-y-1 mt-2 items-center">
+        <a className="lnk" onClick={()=>setModal("help")}>Don’t know how to get your CSV? Tap here</a>
+        <a className="lnk" href={GMAIL} target="_blank" rel="noopener noreferrer" title="Opens your Gmail with a pre-filled search for receipts — SubSniffer never accesses your inbox.">📧 Find subscription emails in Gmail ↗</a>
+        <span className="mut text-xs">Currency changes the symbol only, not the amounts.</span></div>
+      <p className="mut text-xs mt-1">Opens your Gmail with a pre-filled search for receipts — SubSniffer never accesses your inbox.</p>
+    </div>
+
+    {ran&&!list.length&&<div className="card mut">No recurring charges found. Try more months of data.</div>}
+    {list.length>0&&<>
+      <div className="card"><div className="grid grid-cols-2 md:grid-cols-4 gap-2.5">
+        {[[list.length,"subscriptions found"],[$(tot/12),"per month"],[$(tot),"per year"]].map(([v,l])=>
+          <div key={l} className="rounded-lg bg-stone-100 dark:bg-stone-800 p-3"><b className="block text-xl">{v}</b><span className="mut text-xs">{l}</span></div>)}
+        <div className="rounded-lg bg-stone-100 dark:bg-stone-800 p-3">
+          <b className={"block text-xl "+(cut>0?"text-teal-600 dark:text-teal-400":"text-red-600 dark:text-red-400")}>{$(cut)}</b>
+          <span className="mut text-xs block">yearly saving if ticked are cancelled</span>
+          <span className="mut text-xs block">{cut>0?`That’s equal to ${fl>=1?fl+(fl>1?" flights":" flight")+" or ":""}${cof} coffees ☕`:"Tick a row to see what you’d save"}</span></div></div>
+        {hikes>0&&<p className="mt-3 text-sm font-semibold text-amber-700 dark:text-amber-400">⚠️ +{$(hikes)}/yr in hidden price hikes</p>}</div>
+
+      <div className="card">
+        <div className="flex justify-between items-center mb-2"><b>✨ SubSniffer AI Advisor</b>
+          <div className="inline-flex border border-stone-300 dark:border-stone-700 rounded-lg overflow-hidden text-sm font-semibold">
+            {[["coach","🧠 Coach"],["roast","🔥 Roast"]].map(([m,l])=>
+              <button key={m} onClick={()=>setMode(m)} className={"px-3 py-1.5 "+(mode===m?"bg-teal-700 text-white dark:bg-teal-400 dark:text-teal-950":"")}>{l}</button>)}</div></div>
+        {lines.map((l,i)=><p key={i} className="my-2" dangerouslySetInnerHTML={{__html:l}}/>)}
+        <div className="flex justify-end"><button className="btn btn-g !text-xs !py-1" onClick={copy}>{copied?"✅ Copied!":"📋 Copy summary"}</button></div></div>
+
+      <div className="card"><b className="text-sm">Where your subscription money goes</b>
+        <div className="flex h-3.5 rounded-full overflow-hidden my-2">{ck.map(k=><div key={k} style={{width:cs[k]/tot*100+"%",background:CATS[k]}}/>)}</div>
+        <div className="flex flex-wrap gap-4 text-xs mut">{ck.map(k=><span key={k}><i className="inline-block w-2.5 h-2.5 rounded mr-1.5" style={{background:CATS[k]}}/>{k} {Math.round(cs[k]/tot*100)}%</span>)}</div></div>
+
+      <div className="card overflow-x-auto text-sm"><table className="w-full border-collapse">
+        <thead><tr><th>Cancel?</th><th>Merchant</th><th>Frequency</th><th className="!text-right">Charge</th><th className="!text-right">Per year</th><th>Next charge</th><th>Alert</th><th></th></tr></thead>
+        <tbody>{list.map(x=>{const lk=(LINKS.find(l=>l[0].test(x.name))||[0,"https://www.google.com/search?q="+encodeURIComponent("how to cancel "+x.name+" subscription")])[1];
+          return <tr key={x.name}>
+            <td><input type="checkbox" className="w-4 h-4 accent-teal-600" checked={keep.includes(x.name)} onChange={()=>toggle(x.name)}/></td>
+            <td><i className="inline-block w-2 h-2 rounded-full mr-1.5" style={{background:CATS[x.cat]}}/><b dangerouslySetInnerHTML={{__html:esc(x.name)}}/></td>
+            <td>{x.freq} <span className="mut">({x.n}×)</span></td>
+            <td className="!text-right">{$(x.amt)}</td><td className="!text-right">{$(x.yr)}</td>
+            <td>~{fd(x.next)} <button title="Download a calendar reminder 3 days before" onClick={()=>downloadICS(x,$)}>🔔</button></td>
+            <td>{x.hike&&<span className="text-xs px-2 py-0.5 rounded-full border border-amber-600 text-amber-700 dark:text-amber-400">Price up {$(x.hike.from)} → {$(x.amt)}</span>}</td>
+            <td><a href={lk} target="_blank" rel="noopener noreferrer" className="text-xs text-red-700 dark:text-red-400 border border-stone-300 dark:border-stone-700 rounded-md px-2 py-1">Cancel ↗</a></td></tr>})}</tbody></table></div>
+
+      <div className="text-center"><button className="btn btn-p" disabled={!cut} onClick={async()=>{setImg(await makeCard(cut,sel.length,cof,$));setModal("share")}}>📸 Create share card</button></div>
+    </>}
+
+    {modal==="help"&&<Modal onClose={()=>setModal(null)}><h3 className="font-bold text-lg mb-2">Get your bank CSV in 3 steps</h3>
+      <ol className="list-decimal pl-5 space-y-1"><li>Open your banking app or website and go to <b>Accounts → Statements</b> (or Transactions).</li>
+        <li>Choose the last 6–12 months, then tap <b>Export / Download</b> and pick <b>CSV</b>.</li><li>Drop the file onto the box, or use Upload CSV.</li></ol>
+      <p className="mut text-sm my-3">Most banks offer a CSV export somewhere in statements or settings. Menu names vary, so search your bank’s help page for “export CSV”.</p>
+      <button className="btn btn-p" onClick={()=>setModal(null)}>Got it</button></Modal>}
+    {modal==="share"&&<Modal onClose={()=>setModal(null)}><img src={img} alt="Savings card" className="w-full rounded-lg"/>
+      <div className="flex gap-2 mt-3"><a className="btn btn-p" href={img} download="subsniffer-savings.png">Save PNG</a><button className="btn btn-g" onClick={()=>setModal(null)}>Close</button></div>
+      <p className="mut text-xs mt-2">Anonymous: no merchant names are shown.</p></Modal>}
+    <footer className="mt-10 text-center text-sm mut"><a className="lnk" href="about.html">About the author</a> · <a className="lnk" href="https://github.com/badrinathbalaji2025-cell/subsniffer/issues" target="_blank" rel="noopener noreferrer">Send feedback</a></footer>
+  </main>)}
+ReactDOM.createRoot(document.getElementById("root")).render(<App/>);
+</script>
+</body></html>
