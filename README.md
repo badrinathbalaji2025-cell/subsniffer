@@ -75,41 +75,24 @@ A single static page using React and Tailwind CSS, loaded from CDNs. There is no
 - Shareable monthly "subscription report"
 
 Have an idea? [Tell us here](https://github.com/badrinathbalaji2025-cell/subsniffer/issues).
+
 ## 👋 About the Author
 
+<img src="me.jpg" width="140" alt="Badrinath Balaji">
+
 ### Badrinath Balaji · Founder, SubSniffer
-<!DOCTYPE html>
-<html lang="en"><head><meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<title>About the Author · SubSniffer</title>
-<meta name="description" content="Meet Badrinath Balaji, a 15-year-old student from Sharjah and founder of SubSniffer, the privacy-first tool that finds forgotten subscriptions.">
-<link rel="icon" type="image/svg+xml" href="subsniffer-icon.svg">
-<script src="https://cdn.tailwindcss.com/3.4.17"></script>
-<script type="application/ld+json">{"@context":"https://schema.org","@type":"Person","name":"Badrinath Balaji","jobTitle":"Founder, SubSniffer","url":"https://badrinathbalaji2025-cell.github.io/subsniffer/about.html","sameAs":["https://github.com/badrinathbalaji2025-cell"]}</script>
-</head>
-<body class="bg-stone-100 dark:bg-stone-950 text-stone-900 dark:text-stone-100 font-sans leading-relaxed">
-<main class="max-w-3xl mx-auto px-5 py-8">
 
-  <nav class="flex items-center justify-between mb-10">
-    <a href="index.html" aria-label="SubSniffer home">
-      <picture>
-        <source media="(prefers-color-scheme: dark)" srcset="subsniffer-logo-dark.svg">
-        <img src="subsniffer-logo.svg" alt="SubSniffer" class="h-12 w-auto">
-      </picture>
-    </a>
-    <a href="index.html" class="text-sm font-semibold text-teal-700 dark:text-teal-400 hover:underline">← Back to SubSniffer</a>
-  </nav>
+**15-year-old student & builder**
 
-  <section class="bg-white dark:bg-stone-900 border border-stone-200 dark:border-stone-800 rounded-2xl p-6 sm:p-8 flex flex-col sm:flex-row gap-6 items-center sm:items-start">
-    <div class="relative shrink-0 w-28 h-28 rounded-full overflow-hidden bg-gradient-to-br from-teal-700 to-teal-300 flex items-center justify-center text-white text-4xl font-extrabold"><span aria-hidden="true">BB</span><img src="me.jpg" alt="Badrinath Balaji" class="absolute inset-0 w-full h-full object-cover" onerror="if(!this.dataset.t){this.dataset.t=1;this.src='me.png'}else{this.remove()}"></div>
-    <div class="text-center sm:text-left">
-      <p class="text-xs font-semibold tracking-widest text-teal-700 dark:text-teal-400">ABOUT THE AUTHOR</p>
-      <h1 class="text-3xl sm:text-4xl font-extrabold mt-1">Badrinath Balaji</h1>
-      <p class="text-stone-500 dark:text-stone-400 mt-1">Founder, SubSniffer · 15-year-old student &amp; builder</p>
-      <p class="mt-4 text-lg">I’m a teenager from Sharjah who loves cybersecurity, AI and building things that make life easier.</p>
-      <p class="mt-3 text-sm text-stone-500 dark:text-stone-400">📍 Sharjah, UAE &nbsp;·&nbsp; 🌱 Born in Tuticorin, Tamil Nadu &nbsp;·&nbsp; 🎮 Online as <b>Vbsgaming13</b></p>
-    </div>
-  </section>
+📍 Sharjah, UAE &nbsp;·&nbsp; 🌱 Born in Tuticorin, Tamil Nadu &nbsp;·&nbsp; 🎮 Online as **Vbsgaming13**
+
+Hi, I'm Badrinath. I study in Sharjah, UAE, and I've been fascinated by how computers work, and how they can be broken and protected, for as long as I can remember. When I'm not studying, I'm learning cybersecurity, experimenting with AI and machine learning, building automations with n8n, or making games on Roblox.
+
+I believe you don't have to wait until you're older to build something real. SubSniffer is my proof of that.
+
+👉 **[Read my full story on the About page](https://badrinathbalaji2025-cell.github.io/subsniffer/about.html)**
+
+<p align="center"><sub>🔎 SubSniffer · Find the subscriptions you forgot.</sub></p>
 
   <section class="mt-8">
     <h2 class="text-2xl font-bold mb-3">Hi, I’m Badrinath 👋</h2>
