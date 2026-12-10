@@ -75,9 +75,42 @@ A single static page using React and Tailwind CSS, loaded from CDNs. There is no
 - Shareable monthly "subscription report"
 
 Have an idea? [Tell us here](https://github.com/badrinathbalaji2025-cell/subsniffer/issues).
+## 👋 About the Author
 
-## About
+### Badrinath Balaji · Founder, SubSniffer
 
-SubSniffer is built by **Badrinath Balaji**, founder, with one goal: help people stop paying for things they forgot they signed up for.
+**15-year-old student & builder**
+
+📍 Sharjah, UAE &nbsp;·&nbsp; 🌱 Born in Tuticorin, Tamil Nadu &nbsp;·&nbsp; 🎮 Online as **Vbsgaming13**
+
+Hi, I'm Badrinath. I study in Sharjah, UAE, and I've been fascinated by how computers work, and how they can be broken and protected, for as long as I can remember. When I'm not studying, I'm learning cybersecurity, experimenting with AI and machine learning, building automations with n8n, or making games on Roblox.
+
+I believe you don't have to wait until you're older to build something real. SubSniffer is my proof of that.
+
+### 🧭 What I'm into
+
+**🛡️ Cybersecurity:** `Android pentesting` `Kali Linux` `Arch Linux` `Tails OS` `Metasploit` `Wireshark` `Burp Suite`
+
+**🤖 AI & automation:** `AI` `Machine learning` `n8n`
+
+**🎮 Creating:** `Roblox games` `Content creation` `SubSniffer`
+
+### 👥 My community
+
+I run a community called **Blackhat Hackers**, which has grown to over **420 members**. I want it to be a place where people learn about security and share what they discover, the right way.
+
+### 💡 Why I built SubSniffer
+
+Most people pay for at least one subscription they forgot about. I wanted a tool that shows it in seconds, and because I love security, it had to be private: **SubSniffer never asks for your bank login, your email or your data.** Everything runs in your browser.
+
+### 🔒 What I believe
+
+- **Privacy first:** your money is personal, so there are no accounts and no tracking.
+- **Learn by building:** the fastest way to learn is to make something real.
+- **Ethical always:** security skills are for protecting people, so I practise in labs and only where I have permission.
+
+### 💬 Let's talk
+
+[Share feedback](https://github.com/badrinathbalaji2025-cell/subsniffer/issues) · [Full About page](https://badrinathbalaji2025-cell.github.io/subsniffer/about.html)
 
 <p align="center"><sub>🔎 SubSniffer · Find the subscriptions you forgot.</sub></p>
